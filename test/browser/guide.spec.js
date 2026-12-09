@@ -15,6 +15,82 @@ async function enter(page, url = saturday, mode = 'Yes, explain everything') {
   if (await choice.isVisible()) await choice.click();
 }
 
+async function swipe(cdp, x, y, dx, dy) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 8; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y: y + dy * i / 8 }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+test('the home carousel shows all five photos in a stationary frame, even offline', async ({ context, page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await enter(page);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+
+  const carousel = page.getByRole('figure', { name: 'A weekend to remember' });
+  const frame = carousel.locator('.photo-slides');
+  await page.evaluate(() => document.fonts.ready);
+  const geometry = () => frame.evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x, y: y + scrollY, width, height };
+  });
+  const initial = await geometry();
+  const checkPhoto = async (index, name) => {
+    await expect(carousel.getByRole('status')).toHaveText(`Photo ${index} of 5`);
+    const photo = carousel.getByRole('img', { name, exact: true });
+    await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await geometry()).toEqual(initial);
+    expect((await photo.boundingBox()).x).toBeCloseTo(initial.x, 0);
+  };
+  const names = [
+    'Sam and Nikhil smiling at each other',
+    'Sam and Nikhil standing in front of a wall of flowers',
+    'Sam and Nikhil looking at each other beneath a tree',
+    'Sam and Nikhil beneath a wedding veil',
+    'Sam and Nikhil dressed up together in a doorway at night',
+  ];
+  await checkPhoto(1, names[0]);
+  for (const [index, name] of names.slice(1).entries()) {
+    await carousel.getByRole('button', { name: 'Next photo' }).click();
+    await checkPhoto(index + 2, name);
+  }
+  await carousel.getByRole('button', { name: 'Next photo' }).click();
+  await checkPhoto(1, names[0]);
+  await carousel.getByRole('button', { name: 'Previous photo' }).click();
+  await checkPhoto(5, names[4]);
+  await frame.press('ArrowLeft');
+  await checkPhoto(4, names[3]);
+});
+
+test('the carousel snaps to the next photo after a finger swipe', async ({ browserName, context, page }) => {
+  test.skip(browserName !== 'chromium', 'Native touch input in this test uses Chromium CDP.');
+  await enter(page);
+  const frame = page.getByRole('group', { name: 'Wedding photos' });
+  await frame.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await frame.boundingBox();
+  const cdp = await context.newCDPSession(page);
+  await swipe(cdp, x + width * .85, y + height / 2, -width * .7, 0);
+  await expect(page.getByRole('figure').getByRole('status')).toHaveText('Photo 2 of 5');
+});
+
+test('Start here stays above the day tabs and reopens at the last card', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sn_started', 'true'));
+  await enter(page);
+  const start = page.getByRole('main').getByRole('button', { name: /Start here/ });
+  await start.click();
+  await expect(cardTitle(page)).toHaveText(/What to expect/);
+  await next(page).click();
+  await expect(cardTitle(page)).toHaveText('Welcome');
+  await dialog(page).getByRole('button', { name: 'Close story' }).click();
+  await expect(start).toBeFocused();
+  await page.reload();
+  await start.click();
+  await expect(cardTitle(page)).toHaveText('Welcome');
+});
+
 test('Sunday preview uses Malaysia time in London and the checklist persists', async ({ browserName, context, page }) => {
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await enter(page, sunday);
@@ -120,27 +196,20 @@ test('mobile guest can swipe among decks and swipe down to close', async ({ brow
   test.skip(browserName !== 'chromium', 'Native touch input in this test uses Chromium CDP.');
   await enter(page, `${saturday}#/e/haldi/2`);
   const cdp = await context.newCDPSession(page);
-  async function swipe(x, y, dx, dy) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 8; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y: y + dy * i / 8 }] });
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  }
-  await swipe(335, 330, -275, 0);
+  await swipe(cdp, 335, 330, -275, 0);
   await expect(cardTitle(page)).toHaveText('Mehendi');
   await expect(page).toHaveURL(/#\/e\/mehendi$/);
   await expect(dialog(page).locator('.story-outgoing')).toHaveCount(0);
-  await swipe(64, 250, 245, 0);
+  await swipe(cdp, 64, 250, 245, 0);
   await expect(cardTitle(page)).toHaveText('Haldi');
   await expect(dialog(page).locator('.story-outgoing')).toHaveCount(0);
-  await swipe(210, 280, 0, 170);
+  await swipe(cdp, 210, 280, 0, 170);
   await expect(dialog(page)).not.toBeVisible();
 
   await page.goto(`${saturday}#/e/hindu/5`);
   const scroll = dialog(page).locator('.story-scroll');
   await scroll.evaluate(el => { el.scrollTop = 200; });
-  await swipe(8, 180, 0, 120);
+  await swipe(cdp, 8, 180, 0, 120);
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeLessThan(200);
   await expect(cardTitle(page)).toHaveText('Why walk around a fire?');
 

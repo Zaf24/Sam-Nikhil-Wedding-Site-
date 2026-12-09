@@ -1,7 +1,20 @@
 import { events, venues } from '../content/events.js';
 import { getNowNext, malaysiaDay, malaysiaTime, timeRange, countdown } from '../lib/time.js';
+import floralPhoto from '../../Images Nikhil Site/Picture 1.jpg';
+import gardenPhoto from '../../Images Nikhil Site/Picture 2.jpg';
+import eveningPhoto from '../../Images Nikhil Site/Picture 4.jpg';
 import { asset, florets, icon, motif } from './art.js';
 import { mapsUrl } from './sheets.js';
+
+const photos = [
+  { src: asset('sam-and-nikhil.webp'), alt: 'Sam and Nikhil smiling at each other', width: 285, height: 190 },
+  { src: floralPhoto, alt: 'Sam and Nikhil standing in front of a wall of flowers', width: 189, height: 126 },
+  { src: gardenPhoto, alt: 'Sam and Nikhil looking at each other beneath a tree', width: 107, height: 161 },
+  { src: asset('under-the-veil.webp'), alt: 'Sam and Nikhil beneath a wedding veil', width: 207, height: 138 },
+  { src: eveningPhoto, alt: 'Sam and Nikhil dressed up together in a doorway at night', width: 160, height: 214 },
+];
+
+const photoCount = index => `Photo ${index + 1} of ${photos.length}`;
 
 export const DAYS = [
   { date: '2026-12-12', day: 'Saturday', short: 'Sat', number: 12, title: 'The celebrations' },
@@ -31,11 +44,19 @@ export function homeMarkup() {
           <p class="invitation-intro">Two days, two cultures, a lot of food<br class="wide-break"> and even more dancing.</p>
           <button type="button" class="pill primary" data-action="schedule">Explore the weekend ${icon('down', 18)}</button>
         </div>
-        <figure class="invitation-photo">
+        <figure class="invitation-photo" aria-labelledby="photo-caption">
           <div class="photo-frame">
-            <img src="${asset('sam-and-nikhil.webp')}" width="285" height="190" fetchpriority="high" alt="Sam and Nikhil smiling at each other">
+            <div class="photo-slides" role="group" aria-label="Wedding photos" tabindex="0">
+              ${photos.map(({ src, alt, width, height }, index) =>
+                `<img src="${src}" alt="${alt}" width="${width}" height="${height}" draggable="false" ${index ? 'loading="lazy"' : 'fetchpriority="high"'}>`).join('')}
+            </div>
           </div>
-          <figcaption><span class="diamond"></span> A weekend to remember <span class="diamond"></span></figcaption>
+          <div class="photo-controls">
+            <button type="button" class="round-button" data-photo-step="-1" aria-label="Previous photo">${icon('back', 19)}</button>
+            <span role="status">${photoCount(0)}</span>
+            <button type="button" class="round-button" data-photo-step="1" aria-label="Next photo">${icon('chevron', 19)}</button>
+          </div>
+          <figcaption id="photo-caption"><span class="diamond"></span> A weekend to remember <span class="diamond"></span></figcaption>
         </figure>
       </section>
       <section class="frame weekend" id="weekend" aria-labelledby="weekend-title" tabindex="-1">
@@ -68,13 +89,50 @@ export function homeMarkup() {
       <div class="frame footer-inner">
         <div><p class="eyebrow"><span class="diamond"></span> The little details</p><p class="footer-title">See you there.</p></div>
         <div class="footer-tools">
-          <button type="button" class="pill" data-deck="start" data-start-again hidden>${icon('book', 17)} Start here</button>
           <button type="button" class="pill" data-sheet="contacts">${icon('phone', 17)} Who to call</button>
           <button type="button" class="pill" data-sheet="calendar">${icon('calendar', 17)} Add the weekend to your calendar</button>
         </div>
       </div>
     </footer>
     <div class="live-dock" data-now></div>`;
+}
+
+export function attachPhotos(root) {
+  const carousel = root.querySelector('.invitation-photo');
+  const slides = carousel.querySelector('.photo-slides');
+  const count = carousel.querySelector('[role=status]');
+  const current = () => Math.max(0, Math.min(photos.length - 1, Math.round(slides.scrollLeft / slides.clientWidth)));
+  let settling;
+  let queued;
+
+  const goTo = index => { slides.scrollLeft = slides.children[index].offsetLeft; };
+  function step(direction) {
+    const next = ((queued ?? current()) + direction + photos.length) % photos.length;
+    // Let touch momentum finish so it cannot undo a button press.
+    if (settling !== undefined) queued = next;
+    else goTo(next);
+  }
+  carousel.addEventListener('click', event => {
+    const control = event.target.closest('[data-photo-step]');
+    if (control) step(Number(control.dataset.photoStep));
+  });
+  slides.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    step(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  slides.addEventListener('scroll', () => {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = undefined;
+      const label = photoCount(current());
+      if (count.textContent !== label) count.textContent = label;
+      if (queued !== undefined) {
+        goTo(queued);
+        queued = undefined;
+      }
+    }, 100);
+  }, { passive: true });
 }
 
 export function showDay(root, i) {
