@@ -1,3 +1,5 @@
+import './styles.css'
+
 export function setup(el, kind, markup) {
   const root = document.createElement('div')
   root.className = `sn-interaction sn-${kind}`

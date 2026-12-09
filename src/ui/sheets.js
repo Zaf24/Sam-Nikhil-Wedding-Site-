@@ -23,7 +23,7 @@ export function attachSheet(dialog, { getMode, setMode, toast }) {
 
   function open(type, id, options = {}) {
     if (dialog.open) return;
-    opener = document.activeElement;
+    opener = options.opener ?? document.activeElement;
     context = { type, options };
     const event = events.find(item => item.id === id);
     if (type === 'mode') {
@@ -69,6 +69,7 @@ export function attachSheet(dialog, { getMode, setMode, toast }) {
     } else {
       return;
     }
+    dialog.insertAdjacentHTML('beforeend', '<p class="sheet-toast" data-toast role="status"></p>');
     dialog.returnValue = '';
     dialog.showModal();
   }
@@ -88,12 +89,15 @@ export function attachSheet(dialog, { getMode, setMode, toast }) {
       downloadCalendar(context.event ? [context.event] : events, venues, siteUrl());
     }
     if (event.target.closest('[data-copy]')) {
+      const request = context;
       try {
-        await navigator.clipboard.writeText(context.venue.address);
-        toast('Address copied', dialog);
+        await navigator.clipboard.writeText(request.venue.address);
+        if (dialog.open && request === context) toast('Address copied', dialog);
       } catch {
+        if (!dialog.open || request !== context) return;
+        const address = dialog.querySelector('[data-address]');
         const range = document.createRange();
-        range.selectNodeContents(dialog.querySelector('[data-address]'));
+        range.selectNodeContents(address);
         const selection = getSelection();
         selection.removeAllRanges();
         selection.addRange(range);

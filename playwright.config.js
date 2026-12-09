@@ -3,13 +3,14 @@ import { defineConfig, devices } from '@playwright/test';
 const port = 4175;
 const base = '/Sam-Nikhil-Wedding-Site-/';
 const origin = `http://127.0.0.1:${port}`;
+const webkit = process.env.MOBILE_BROWSER === 'webkit';
 
 export default defineConfig({
   testDir: './test/browser',
   use: {
-    ...devices['Pixel 7'],
+    ...devices[webkit ? 'iPhone SE' : 'Pixel 7'],
     baseURL: `${origin}${base}`,
-    launchOptions: { executablePath: process.env.CHROME_PATH || undefined },
+    launchOptions: webkit ? {} : { executablePath: process.env.CHROME_PATH || undefined },
     timezoneId: 'Europe/London',
     trace: 'retain-on-failure',
   },

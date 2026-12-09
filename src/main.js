@@ -1,11 +1,7 @@
-import '@fontsource/fraunces/latin-600.css';
-import '@fontsource/dm-sans/latin-400.css';
-import '@fontsource/dm-sans/latin-500.css';
-import '@fontsource/dm-sans/latin-700.css';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/site.css';
 import './styles/story.css';
-import './interactions/styles.css';
 import { decks } from './content/events.js';
 import { malaysiaClock, malaysiaDay } from './lib/time.js';
 import { session, store } from './lib/store.js';
@@ -34,15 +30,10 @@ const story = attachStory(storyDialog, { action, store, now, reducedMotion, tick
 const sheet = attachSheet(sheetDialog, { getMode: guideMode, setMode, toast });
 
 function toast(text, dialog) {
-  const liveToast = document.querySelector('#toast');
-  let node = liveToast;
-  if (dialog?.open) {
-    node = dialog.querySelector('.sheet-toast') ?? document.createElement('p');
-    node.className = 'sheet-toast';
-    node.setAttribute('role', 'status');
-    if (!node.isConnected) dialog.append(node);
+  const node = dialog?.open ? dialog.querySelector('[data-toast]') : document.querySelector('#toast');
+  for (const other of document.querySelectorAll('#toast, [data-toast]')) {
+    if (other !== node) other.textContent = '';
   }
-  liveToast.textContent = '';
   clearTimeout(toastTimer);
   node.textContent = text;
   toastTimer = setTimeout(() => { node.textContent = ''; }, 3500);
@@ -180,7 +171,7 @@ document.addEventListener('click', event => {
   } else if (target.dataset.day !== undefined) {
     selectDay(Number(target.dataset.day));
   } else if (target.dataset.sheet) {
-    sheet.open(target.dataset.sheet, target.dataset.event);
+    sheet.open(target.dataset.sheet, target.dataset.event, { opener: target });
   } else if (target.dataset.deck) {
     openDeck(target.dataset.deck, target.dataset.card, target);
   } else if (target.dataset.action === 'schedule') {
@@ -207,6 +198,13 @@ home.querySelector('[data-start-again]').hidden = !started;
 home.querySelector('[data-mode-label]').textContent = guideMode() === 'full' ? 'Full guide' : 'Essentials';
 showDay(home, Math.max(0, DAYS.findIndex(day => day.date === lastDay)));
 tick();
+// Give a direct story link a home entry so the browser Back button closes it.
+const initialRoute = parseHash();
+if (initialRoute && !history.state?.snStory) {
+  const hash = location.hash;
+  history.replaceState(null, '', '#/');
+  history.pushState({ snStory: true, snDeck: initialRoute.deck.id }, '', hash);
+}
 applyRoute();
 if (mode !== 'full' && mode !== 'essentials') sheet.open('mode', undefined, { firstVisit: true });
 window.addEventListener('hashchange', () => applyRoute());
@@ -215,14 +213,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 setInterval(tick, 30_000);
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const alreadyControlled = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).then(async registration => {
-    if (!alreadyControlled && !registration.active) {
-      await navigator.serviceWorker.ready;
-      if (!store.get('sn_offline', false)) {
-        store.set('sn_offline', true);
-        toast('Saved for offline');
-      }
-    }
-  }).catch(error => console.warn('Offline cache unavailable.', error));
+  navigator.serviceWorker.register(new URL('sw.js', document.baseURI))
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      if (store.get('sn_offline', false)) return;
+      store.set('sn_offline', true);
+      toast('Saved for offline', sheetDialog.open ? sheetDialog : storyDialog);
+    })
+    .catch(error => console.warn('Offline cache unavailable.', error));
 }
