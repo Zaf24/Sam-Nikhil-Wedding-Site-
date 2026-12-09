@@ -34,7 +34,8 @@ export function attachStory(dialog, { action, store, now, reducedMotion, tick })
     </div>
     <div class="story-live" data-now></div>
     <div class="sr-only" role="status" aria-live="polite"></div>
-  </div>`;
+  </div>
+  <p class="toast" data-toast role="status"></p>`;
   const shell = dialog.querySelector('.story-shell');
   const stage = dialog.querySelector('.story-stage');
   const article = dialog.querySelector('.story-card');
@@ -85,7 +86,6 @@ export function attachStory(dialog, { action, store, now, reducedMotion, tick })
     dialog.querySelectorAll('[data-action=prev]').forEach(button => { button.disabled = position === 0; });
     const next = dialog.querySelector('.story-nav [data-action=next]');
     next.innerHTML = `${card.id === 'weekend' ? 'Back to the weekend' : position === visible.length - 1 ? 'Next story' : 'Next'} ${icon('arrow', 17)}`;
-    status.textContent = `${deck.title}, card ${position + 1} of ${visible.length}`;
 
     if (changed) {
       cleanup();
@@ -144,6 +144,7 @@ export function attachStory(dialog, { action, store, now, reducedMotion, tick })
     } else if (changed && (focusCard || focused?.matches(':disabled'))) {
       article.querySelector('h2').focus({ preventScroll: true });
     }
+    status.textContent = `${deck.title}, card ${position + 1} of ${visible.length}`;
     if (outgoing) {
       const offset = direction > 0 ? 1 : -1;
       const timing = { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' };
@@ -185,8 +186,8 @@ export function attachStory(dialog, { action, store, now, reducedMotion, tick })
     scroll.style.removeProperty('transform-origin');
   }
   function begin(event) {
-    if (event.target.closest(interactive) || event.button > 0) return;
-    start = { x: event.clientX, y: event.clientY, t: performance.now(), scroll: scroll.scrollTop };
+    if (!event.isPrimary || event.target.closest(interactive) || event.button !== 0) return;
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), scroll: scroll.scrollTop };
     hold = setTimeout(() => {
       if (!start) return;
       shell.classList.add('reading');
@@ -194,14 +195,17 @@ export function attachStory(dialog, { action, store, now, reducedMotion, tick })
     }, 420);
   }
   function move(event) {
-    if (!start) return;
+    if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) + Math.abs(dy) > 10) stopHold();
     if (reducedMotion || Math.abs(dx) < 12 || Math.abs(dx) <= Math.abs(dy)) return;
     const list = Object.values(decks);
     const nextDeck = list[list.indexOf(rendered.deck) + (dx < 0 ? 1 : -1)];
-    if (!nextDeck) return;
+    if (!nextDeck) {
+      reset();
+      return;
+    }
     const distance = Math.min(Math.abs(dx) / stage.clientWidth, 0.5);
     scroll.style.transformOrigin = dx < 0 ? 'left center' : 'right center';
     scroll.style.transform = `translateX(${dx * 0.22}px) rotateY(${(dx < 0 ? 1 : -1) * distance * 65}deg)`;
@@ -213,35 +217,46 @@ export function attachStory(dialog, { action, store, now, reducedMotion, tick })
     }
   }
   function end(event) {
-    if (!start) return;
+    if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     const elapsed = performance.now() - start.t;
     const dragged = Math.abs(dx) + Math.abs(dy) > 12 || start.held;
-    const touchScrolled = Math.abs(scroll.scrollTop - start.scroll) > 8;
+    const atTop = start.scroll <= 2 && scroll.scrollTop <= 2;
     if (dragged) suppressClickUntil = performance.now() + 400;
     reset();
     start = null;
     if (Math.abs(dx) > Math.abs(dy) * 1.25 && Math.abs(dx) > stage.clientWidth * 0.35) {
       action(dx < 0 ? 'next-deck' : 'prev-deck');
-    } else if (!touchScrolled && dy > 80 && dy > Math.abs(dx) * 1.25 && elapsed < 900) {
+    } else if (atTop && dy > 80 && dy > Math.abs(dx) * 1.25 && elapsed < 900) {
       action('close');
     }
   }
   scroll.addEventListener('pointerdown', begin);
   scroll.addEventListener('pointermove', move);
   window.addEventListener('pointerup', end);
-  scroll.addEventListener('pointercancel', () => { reset(); start = null; });
+  scroll.addEventListener('pointercancel', event => {
+    if (event.pointerId !== start?.id) return;
+    reset();
+    start = null;
+  });
   // Native vertical scrolling may cancel Pointer Events; a downward swipe at the top still closes.
   let vertical;
   scroll.addEventListener('touchstart', event => {
-    if (event.target.closest(interactive) || event.touches.length !== 1) return;
-    const { clientX, clientY } = event.touches[0];
-    vertical = scroll.scrollTop <= 2 ? { clientX, clientY, t: performance.now() } : null;
+    if (event.touches.length !== 1) {
+      vertical = null;
+      reset();
+      start = null;
+      return;
+    }
+    if (event.target.closest(interactive)) return;
+    const { identifier, clientX, clientY } = event.touches[0];
+    vertical = scroll.scrollTop <= 2 ? { identifier, clientX, clientY, t: performance.now() } : null;
   }, { passive: true });
   scroll.addEventListener('touchend', event => {
-    if (vertical && dialog.open) {
-      const { clientX, clientY } = event.changedTouches[0];
+    const touch = vertical && [...event.changedTouches].find(item => item.identifier === vertical.identifier);
+    if (touch && dialog.open && scroll.scrollTop <= 2) {
+      const { clientX, clientY } = touch;
       const dy = clientY - vertical.clientY;
       if (dy > 80 && dy > Math.abs(clientX - vertical.clientX) * 1.25 && performance.now() - vertical.t < 900) {
         suppressClickUntil = performance.now() + 400;

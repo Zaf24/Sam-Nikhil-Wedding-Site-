@@ -19,16 +19,18 @@ Add `?now=2026-12-13T10:45` to preview Saturday/Sunday schedule states without c
 npm test
 npx playwright install chromium
 npm run test:browser
+npx playwright install webkit
+MOBILE_BROWSER=webkit npm run test:browser
 npm run build
 npm run preview
 ```
 
-If Chrome is already installed, set `CHROME_PATH` to its executable to use it for the browser checks. The browser suite tests the production build at a GitHub Pages-style repository path. The service worker only runs in production builds; use the preview command for local offline testing.
+If Chrome is already installed, set `CHROME_PATH` to its executable to use it for the Chromium checks. The browser suite tests the production build at a GitHub Pages-style repository path, with Pixel or iPhone SE emulation. Check iOS motion permission, screen wake lock, and calendar imports on physical phones before release. The service worker only runs in production builds; use the preview command for local offline testing.
 
 ## Content and hosting
 
 - Schedule, venues and story copy: `src/content/events.js`. Contact details: `src/content/contacts.js`.
 - The guide has no backend, analytics or remote font dependencies. Guide preferences, activities and the offline cache stay on the guest’s device.
-- Deploy the contents of `dist/` later. The default build uses relative asset paths and hash routes, so it works at a GitHub Pages project subpath without rewrites.
-- When the final HTTPS URL is known, set `WEDDING_SITE_URL` when building to make the social preview image URL absolute. Generate the share QR from that same URL.
+- Set **Settings → Pages → Source** to **GitHub Actions**. The **Deploy wedding guide** workflow runs tests and publishes `dist/` on every push to `main`, including PR merges. It can also be run manually from `main`.
+- The workflow sets `WEDDING_SITE_URL` from the Pages configuration so the social preview image URL is absolute. Generate the share QR from the live URL shown in the deployment. Relative asset paths and hash routes keep the guide working at a Pages project subpath.
 - `noindex, nofollow` asks crawlers not to index the site; it does not make the guide private. The included `robots.txt` only applies if served at the hostname root.

@@ -48,7 +48,7 @@ Build it as a plain static site: HTML, CSS and vanilla JavaScript modules, bundl
 | Build | Vite, vanilla JS (ES modules) | Fast dev server, one-command static build |
 | Styling | Plain CSS with custom properties | Each event's colour world is a set of variables |
 | Animation | CSS transitions, Web Animations API, one small canvas particle module | No heavy library; GSAP only if a developer prefers it |
-| Fonts | Google Fonts, `font-display: swap` | See Design system |
+| Fonts | Self-hosted WOFF2, `font-display: swap` | No font requests to a third party |
 | Offline | A small service worker that caches the built files and images | The site still opens on weak venue signal |
 | Hosting | Any static host: Netlify, Vercel, Cloudflare Pages or GitHub Pages | Drag-and-drop or git deploy, free HTTPS |
 
@@ -56,16 +56,15 @@ Build it as a plain static site: HTML, CSS and vanilla JavaScript modules, bundl
 
 ```
 /index.html
-/manifest.webmanifest        add-to-home-screen icon and name
+/public/manifest.webmanifest add-to-home-screen icon and name
 /sw.js                       offline cache
-/robots.txt                  Disallow: /
+/public/robots.txt           Disallow: /
 /src/main.js                 router, boot
 /src/content/events.js       schedule + every story card (single source of truth)
 /src/content/contacts.js     Who to call
 /src/ui/home.js              home, now/next bar, day tabs, event list
 /src/ui/story.js             story viewer
-/src/ui/mode.js              First Indian wedding switch
-/src/ui/sheets.js            Who to call, calendar
+/src/ui/sheets.js            First Indian wedding switch, Who to call, maps, calendar
 /src/lib/time.js             Malaysia-time clock, now/next logic
 /src/lib/ics.js              .ics file builder
 /src/lib/fx.js               particle canvas (petals, rice, sparkles)
@@ -364,12 +363,12 @@ A bottom sheet opened from the footer and the Start here deck. Each row has a ca
 **Privacy**
 
 - The site lists personal phone numbers, so keep it out of search engines: `<meta name="robots" content="noindex, nofollow">` on every page, plus `robots.txt` with `Disallow: /`.
-- No analytics, trackers, cookies or third-party embeds. Google Fonts is the only outside request; self-host the font files if the developer prefers none at all.
+- No analytics, trackers, cookies or third-party embeds. Self-host the fonts so opening the guide does not make any third-party requests.
 - Share it only by link and QR code.
 
 **Offline and home screen**
 
-- The service worker caches the built HTML, CSS, JS, fonts and images on the first visit (cache-first, with a version string bumped on every deploy). The site then opens and works without signal.
+- The service worker caches the built HTML, CSS, JS, fonts and in-guide images on the first visit (cache-first, with a version generated from the build). The separate social-preview image is not needed offline. The site then opens and works without signal.
 - `manifest.webmanifest` gives an icon (the S & N monogram on ivory), the name "Sam & Nikhil", `display: standalone` and the home theme colour, so guests can add it to their home screen.
 - Show a small "Saved for offline" toast after the first full cache.
 
@@ -392,7 +391,7 @@ The site must open fast on a mid-range phone with weak signal and work for guest
 | Largest Contentful Paint on throttled 4G (Lighthouse mobile) | Under 2.5 s |
 | Lighthouse mobile scores: Performance and Accessibility | 90 or more each |
 
-- Lazy-load each deck's images and interaction code when its cover first shows; preload the next deck's cover image.
+- Prioritize the home photo. The Start here photo loads when its cover shows; event covers use inline illustrations. Load each interaction's code and styles when its card opens.
 - The particle canvas caps at 120 particles and stops its animation frame loop when empty.
 - Inline the SVG illustrations, or keep each under 15 KB.
 

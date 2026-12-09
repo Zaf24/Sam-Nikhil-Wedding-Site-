@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { devices, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { decks } from '../../src/content/events.js';
 
@@ -15,8 +15,8 @@ async function enter(page, url = saturday, mode = 'Yes, explain everything') {
   if (await choice.isVisible()) await choice.click();
 }
 
-test('Sunday preview uses Malaysia time in London and the checklist persists', async ({ context, page }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Sunday preview uses Malaysia time in London and the checklist persists', async ({ browserName, context, page }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await enter(page, sunday);
   await expect(page.getByRole('tab', { name: /Sunday/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#day-panel li')).toHaveCount(4);
@@ -45,7 +45,19 @@ test('Sunday preview uses Malaysia time in London and the checklist persists', a
   await expect(sheet.getByRole('link', { name: 'Waze' })).toHaveAttribute('href', /waze\.com\/ul/);
   await sheet.getByRole('button', { name: 'Copy address' }).click();
   await expect(sheet.getByRole('status')).toHaveText('Address copied');
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('No 10 Lorong');
+  if (browserName === 'chromium') {
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('No 10 Lorong');
+  }
+});
+
+test('a direct story link lands on the card and browser Back returns to the weekend', async ({ page }) => {
+  await enter(page, `${sunday}#/e/anand/2`);
+  await expect(cardTitle(page)).toHaveText('Gurdwara checklist');
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(dialog(page)).not.toBeVisible();
+  await page.goForward();
+  await expect(cardTitle(page)).toHaveText('Gurdwara checklist');
 });
 
 test('tabs, mode filtering, deck transitions, and keyboard focus recovery', async ({ page }) => {
@@ -104,7 +116,8 @@ test('downloads single-event and weekend calendars and builds correct contact li
   await expect(sheet.getByRole('link', { name: 'WhatsApp Hashwin' })).toHaveAttribute('href', /^https:\/\/wa\.me\/65\d{8}$/);
 });
 
-test('mobile guest can swipe among decks and swipe down to close', async ({ page, context }) => {
+test('mobile guest can swipe among decks and swipe down to close', async ({ browserName, page, context }) => {
+  test.skip(browserName !== 'chromium', 'Native touch input in this test uses Chromium CDP.');
   await enter(page, `${saturday}#/e/haldi/2`);
   const cdp = await context.newCDPSession(page);
   async function swipe(x, y, dx, dy) {
@@ -123,12 +136,35 @@ test('mobile guest can swipe among decks and swipe down to close', async ({ page
   await expect(dialog(page).locator('.story-outgoing')).toHaveCount(0);
   await swipe(210, 280, 0, 170);
   await expect(dialog(page)).not.toBeVisible();
+
+  await page.goto(`${saturday}#/e/hindu/5`);
+  const scroll = dialog(page).locator('.story-scroll');
+  await scroll.evaluate(el => { el.scrollTop = 200; });
+  await swipe(8, 180, 0, 120);
+  await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeLessThan(200);
+  await expect(cardTitle(page)).toHaveText('Why walk around a fire?');
+
+  await scroll.evaluate(el => { el.scrollTop = 0; });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: 110, y: 180, id: 1 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: 110, y: 180, id: 1 }, { x: 280, y: 180, id: 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove', touchPoints: [{ x: 110, y: 310, id: 1 }, { x: 280, y: 310, id: 2 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(cardTitle(page)).toHaveText('Why walk around a fire?');
 });
 
 test('every story and lazy module still opens offline at the project subpath', async ({ page, context }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await enter(page);
+  await page.goto(saturday);
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('status')).toHaveText('Saved for offline');
+  await sheet.getByRole('button', { name: 'Yes, explain everything' }).click();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload();
@@ -209,11 +245,11 @@ test('illustrated card buttons complete without accidentally navigating', async 
   await expect(page.getByText('You’ve passed 1 tissue')).toBeVisible();
 });
 
-test('mobile layout, privacy settings, and accessibility rules', async ({ browser, page }) => {
+test('mobile layout, privacy settings, and accessibility rules', async ({ page }) => {
   await enter(page, sunday);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, nofollow');
   expect(await (await page.request.get('robots.txt')).text()).toContain('Disallow: /');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(devices['Pixel 7'].viewport.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
   const axe = () => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect((await axe()).violations).toEqual([]);
   await page.getByRole('button', { name: /Check what to wear/ }).click();
@@ -222,13 +258,33 @@ test('mobile layout, privacy settings, and accessibility rules', async ({ browse
   await page.goto(`${sunday}#/e/hindu/5`);
   await expect(page.getByRole('slider')).toBeVisible();
   expect((await axe()).violations).toEqual([]);
+});
 
-  const narrow = await browser.newPage({ viewport: { width: 320, height: 640 } });
-  try {
-    await narrow.goto(await page.locator('#home .brand').evaluate(el => el.href));
-    await narrow.getByRole('button', { name: /explain everything/ }).click();
-    expect(await narrow.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-  } finally {
-    await narrow.close();
-  }
+test('narrow phones reflow at 200% text size without clipping stories or controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await enter(page, sunday);
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  await page.evaluate(() => document.fonts.ready);
+  const fits = selector => expect.poll(() => page.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await fits('html');
+  await fits('.day-tabs');
+  await page.getByRole('tab', { name: /Saturday/ }).click();
+  await page.getByRole('tab', { name: /Sunday/ }).click();
+  await page.getByRole('button', { name: 'Who to call' }).click();
+  await fits('#sheet');
+  await page.getByRole('button', { name: 'Close sheet' }).click();
+  await expect(page.getByRole('button', { name: 'Who to call' })).toBeFocused();
+  await page.getByRole('button', { name: /Check what to wear/ }).click();
+  await fits('.story-shell');
+  await fits('.story-header');
+  await page.goto(`${sunday}#/e/anand/8`);
+  await fits('.story-nav');
+  await page.goto(`${sunday}#/e/anand/2`);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await fits('.story-shell');
+  await expect.poll(() => dialog(page).locator('.story-scroll').evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(100);
+  await dialog(page).getByRole('checkbox').last().check();
+  await next(page).click();
+  await expect(cardTitle(page)).toHaveText('First, the families meet');
 });

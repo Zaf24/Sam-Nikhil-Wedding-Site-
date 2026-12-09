@@ -21,7 +21,7 @@ function offlineBuild() {
     },
     async closeBundle() {
       const source = await readFile(new URL('./sw.js', import.meta.url), 'utf8');
-      const files = (await filesIn(out)).filter(file => file !== 'sw.js');
+      const files = (await filesIn(out)).filter(file => !['sw.js', 'robots.txt', 'img/share.jpg'].includes(file));
       const hash = createHash('sha256').update(source);
       for (const file of files) hash.update(file).update(await readFile(resolve(out, file)));
       const version = hash.digest('hex').slice(0, 16);
