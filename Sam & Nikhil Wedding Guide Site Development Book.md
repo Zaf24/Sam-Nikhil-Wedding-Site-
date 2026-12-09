@@ -158,7 +158,7 @@ Top to bottom:
 1. Header: "S & N" monogram, the line "Two days, two cultures, a lot of food and even more dancing.", and the mode pill (Full guide or Essentials) that reopens the switch.
 2. Now/next bar: sticky at the bottom of the screen on every page, including inside the viewer (see below).
 3. Sunday banner: from Sun 13 Dec 8:30 AM to 12:30 PM, a card reading "Heading to the Gurdwara? Check what to wear" opens the Anand Karaj checklist card.
-4. "Start here" card that opens the Start here deck. It sits above the day tabs until the guest has opened it once.
+4. "Start here" card that opens the Start here deck. It stays above the day tabs so guests can revisit it.
 5. Day tabs: Saturday 12 Dec and Sunday 13 Dec. Default to the current day during the weekend, else Saturday.
 6. Event list: one row per event, styled like a track list. Each row shows a number, the event name, time range, short venue name, a one-line description and a colour chip in the event's theme. Lunch and breakfast appear as quiet rows with no deck. Tapping an event row opens its deck at the cover.
 7. Footer links: Who to call, Add the weekend to your calendar.
@@ -391,7 +391,7 @@ The site must open fast on a mid-range phone with weak signal and work for guest
 | Largest Contentful Paint on throttled 4G (Lighthouse mobile) | Under 2.5 s |
 | Lighthouse mobile scores: Performance and Accessibility | 90 or more each |
 
-- Prioritize the home photo. The Start here photo loads when its cover shows; event covers use inline illustrations. Load each interaction's code and styles when its card opens.
+- Prioritize the opening photo in the home carousel; lazy-load the others. Guests can swipe or use the previous and next buttons. Event covers use inline illustrations. Load each interaction's code and styles when its card opens.
 - The particle canvas caps at 120 particles and stops its animation frame loop when empty.
 - Inline the SVG illustrations, or keep each under 15 KB.
 

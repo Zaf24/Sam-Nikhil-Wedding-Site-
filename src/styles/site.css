@@ -23,14 +23,25 @@
 .invitation-date span { padding-inline: .35em; }
 .invitation-intro { margin: 1.45rem 0 1.3rem; line-height: 1.55; color: #624039; font-size: clamp(.98rem, 2vw, 1.12rem); }
 .invitation-copy .primary { padding-inline: 1.25rem; }
-.invitation-photo { display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; min-width: 0; padding: 35px 9% 25px; background: #4a1a17; color: #edcc9d; overflow: hidden; }
+.invitation-photo { --photo-width: min(100%, 418px); display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; min-width: 0; padding: 35px 9% 25px; background: #4a1a17; color: #edcc9d; }
 .invitation-photo::before, .invitation-photo::after {
   content: ''; pointer-events: none; position: absolute; inset: 12px; border: 1px solid #9a6641; border-radius: 2px;
 }
 .invitation-photo::after { inset: 17px; border-color: #9a664169; }
-.photo-frame { position: relative; width: min(100%, 418px); border-radius: 48% 48% 4px 4px / 47% 47% 4px 4px; background: #704238; padding: 6px; border: 1px solid #e2b681; }
-.photo-frame img { width: 100%; height: auto; aspect-ratio: 1.34; object-fit: cover; object-position: 50% 44%; border-radius: inherit; }
-.invitation-photo figcaption { margin-top: 13px; font-weight: 700; font-size: .64rem; letter-spacing: .19em; text-transform: uppercase; text-align: center; }
+.photo-frame { width: var(--photo-width); border-radius: 12px; background: #704238; padding: 5px; border: 1px solid #e2b681; }
+.photo-slides {
+  position: relative; display: flex; aspect-ratio: 3 / 2; overflow: auto hidden; border-radius: 7px;
+  background: var(--ink); scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.photo-slides:focus-visible { outline-offset: 2px; }
+.photo-slides img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: contain; scroll-snap-align: center; scroll-snap-stop: always; }
+.photo-controls {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
+  gap: .45rem; width: var(--photo-width); margin-top: .5rem; text-align: center; font-size: .76rem;
+}
+.photo-controls .round-button { border-color: #bb8c64; }
+.photo-controls .round-button:hover { border-color: currentColor; }
+.invitation-photo figcaption { margin-top: .4rem; font-weight: 700; font-size: .64rem; letter-spacing: .19em; text-transform: uppercase; text-align: center; }
 
 .weekend { padding-block: 4.25rem 3.75rem; scroll-margin-top: 1rem; }
 .weekend:focus { outline: none; }
@@ -116,9 +127,7 @@ button.live-copy:hover strong { text-decoration: underline; text-underline-offse
   .invitation-copy { padding: 1.65rem .75rem 1.2rem; }
   .invitation h1 { font-size: clamp(2.65rem, 11vw, 5.3rem); }
   .invitation-intro { margin: .9rem 0 1rem; }
-  .invitation-photo { padding: .9rem 1.45rem .8rem; }
-  .photo-frame { width: min(100%, 49vw, 335px); }
-  .photo-frame img { aspect-ratio: 1.53; }
+  .invitation-photo { --photo-width: min(100%, 72vw, 320px); padding: 1.4rem 1.45rem 1.35rem; }
   .weekend { padding-block: 2.7rem 2.5rem; }
   .section-header { align-items: start; flex-direction: column; gap: .55rem; margin-bottom: .95rem; }
   .event-grid { grid-template-columns: 37px minmax(0, 1fr) 16px; gap: .35rem .65rem; padding: .7rem .2rem; }

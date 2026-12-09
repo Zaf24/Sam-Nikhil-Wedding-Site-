@@ -5,7 +5,7 @@ import './styles/story.css';
 import { decks } from './content/events.js';
 import { malaysiaClock, malaysiaDay } from './lib/time.js';
 import { session, store } from './lib/store.js';
-import { DAYS, homeMarkup, showDay, updateNow, updateSunday } from './ui/home.js';
+import { DAYS, attachPhotos, homeMarkup, showDay, updateNow, updateSunday } from './ui/home.js';
 import { attachSheet } from './ui/sheets.js';
 import { attachStory } from './ui/story.js';
 
@@ -26,6 +26,7 @@ let toastTimer;
 
 const guideMode = () => mode === 'essentials' ? 'essentials' : 'full';
 home.innerHTML = homeMarkup();
+attachPhotos(home);
 const story = attachStory(storyDialog, { action, store, now, reducedMotion, tick });
 const sheet = attachSheet(sheetDialog, { getMode: guideMode, setMode, toast });
 
@@ -73,9 +74,7 @@ function applyRoute(direction = 0) {
       route = null;
       customDeck = undefined;
       document.body.classList.remove('story-open');
-      const start = home.querySelector('.start-card');
-      if (deckOpener === start && start.hidden) document.querySelector('#weekend').focus({ preventScroll: true });
-      else if (deckOpener?.isConnected && !deckOpener.hidden) deckOpener.focus({ preventScroll: true });
+      if (deckOpener?.isConnected && !deckOpener.hidden) deckOpener.focus({ preventScroll: true });
       else document.querySelector('#weekend').focus({ preventScroll: true });
       deckOpener = null;
     }
@@ -83,7 +82,7 @@ function applyRoute(direction = 0) {
   }
   const { deck } = parsed;
   if (!route && !deckOpener && history.state?.snDeck) {
-    deckOpener = [...home.querySelectorAll('.event-grid[data-deck]')]
+    deckOpener = [...home.querySelectorAll('.start-card, .event-grid[data-deck]')]
       .find(button => button.dataset.deck === history.state.snDeck);
   }
   if (customDeck !== deck.id) customDeck = undefined;
@@ -98,11 +97,6 @@ function applyRoute(direction = 0) {
   if (route?.deck === deck && route?.card === card && route?.mode === effective) return;
   route = { deck, card, visible, mode: effective };
   session.set(`sn_card_${deck.id}`, card.id);
-  if (deck.id === 'start') {
-    store.set('sn_started', true);
-    home.querySelector('.start-card').hidden = true;
-    home.querySelector('[data-start-again]').hidden = false;
-  }
   document.body.classList.add('story-open');
   story.show({ ...route, direction, onExpand: effective === 'essentials'
     && card === visible.at(-1) && deck.cards.some(item => item.depth === 'deep') });
@@ -192,9 +186,6 @@ document.querySelector('.day-tabs').addEventListener('keydown', event => {
   selectDay(next, true);
 });
 
-const started = store.get('sn_started', false) === true;
-home.querySelector('.start-card').hidden = started;
-home.querySelector('[data-start-again]').hidden = !started;
 home.querySelector('[data-mode-label]').textContent = guideMode() === 'full' ? 'Full guide' : 'Essentials';
 showDay(home, Math.max(0, DAYS.findIndex(day => day.date === lastDay)));
 tick();
